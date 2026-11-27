@@ -1,0 +1,82 @@
+# Publish a GitHub release when a version tag (v0.1.0, v0.2.0, ...) is pushed.
+#
+# What it does, in order:
+#   1. checks the tag matches __version__ in canon_shuttercount/__init__.py
+#   2. runs the tests
+#   3. builds the AppImage with packaging/build-appimage.sh
+#   4. creates the release, using the tag's message as the release notes,
+#      and attaches the AppImage plus a SHA256SUMS file
+#
+# To release: bump the version, commit, then
+#   git tag -a v0.2.0 -m "notes for this release"
+#   git push origin v0.2.0
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # needed to create the release
+
+env:
+  PBS_RELEASE: "20241016"
+  PBS_FILE: "cpython-3.12.7+20241016-x86_64-unknown-linux-gnu-install_only.tar.gz"
+  APPIMAGETOOL_VERSION: "1.9.0"
+  APPIMAGETOOL_SHA256: "46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1"
+
+jobs:
+  release:
+    # Build on an older Ubuntu so the bundled fallback libraries run on older distros too.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match the version in the code
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          code=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' canon_shuttercount/__init__.py)
+          echo "tag: $tag   code: $code"
+          [ "$tag" = "$code" ] || { echo "::error::tag v$tag does not match __version__ $code"; exit 1; }
+
+      - name: Run the tests
+        run: |
+          python3 -m pip install --quiet pyusb pytest
+          python3 -m pytest -q
+
+      - name: Install build tools and fallback libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q binutils desktop-file-utils libfuse2 \
+            libusb-1.0-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-util1 libxkbcommon-x11-0 libxcb-shape0 libxcb-xkb1
+
+      - name: Download Python and appimagetool (checksums verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/dl" && cd "$RUNNER_TEMP/dl"
+          base="https://github.com/astral-sh/python-build-standalone/releases/download/$PBS_RELEASE"
+          curl -fsSLO "$base/$PBS_FILE"
+          curl -fsSLO "$base/SHA256SUMS"
+          grep " $PBS_FILE\$" SHA256SUMS | sha256sum -c -
+          curl -fsSLO "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-x86_64.AppImage"
+          echo "$APPIMAGETOOL_SHA256  appimagetool-x86_64.AppImage" | sha256sum -c -
+          chmod +x appimagetool-x86_64.AppImage
+
+      - name: Build the AppImage
+        run: |
+          sh packaging/build-appimage.sh "$RUNNER_TEMP/dl/$PBS_FILE" \
+            "$RUNNER_TEMP/dl/appimagetool-x86_64.AppImage" dist
+          cd dist && sha256sum *.AppImage > SHA256SUMS && cat SHA256SUMS
+
+      - name: Check the AppImage starts
+        run: ./dist/*.AppImage --appimage-extract-and-run --version
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # checkout can leave the tag without its message; fetch it properly
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*.AppImage dist/SHA256SUMS \
+            --title "canon-shuttercount ${GITHUB_REF_NAME}" --notes-file notes.md

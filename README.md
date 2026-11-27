@@ -68,7 +68,7 @@ It also uses Canon's remote/event-mode handshake to poll properties, which it sw
 
 ### AppImage (easiest)
 
-Download `canon-shuttercount-<version>-x86_64.AppImage`, make it executable (`chmod +x`, or *Properties → Permissions*), and:
+Download `canon-shuttercount-<version>-x86_64.AppImage` from the [releases page](https://github.com/beardofbeespool/canon-shuttercount/releases/latest), make it executable (`chmod +x`, or *Properties → Permissions*), and:
 
 - **double-click it** to open the window, or
 - **run it in a terminal** for the command-line tool. All the options below work, and `gui` opens the window from a terminal.
