@@ -189,7 +189,7 @@ def cmd_file(args):
 def main(argv=None):
     p = argparse.ArgumentParser(
         prog="canon-shuttercount",
-        description="Read the shutter count of a Canon EOS R100 over USB, or from its photos.",
+        description="Read the shutter count of a Canon EOS camera over USB, or from its photos.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd")
