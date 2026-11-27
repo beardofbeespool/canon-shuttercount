@@ -1,0 +1,58 @@
+#!/bin/sh
+# shuttercount AppImage entry point.
+#   no arguments and no terminal (double-click, app menu)  -> the window
+#   "gui"                                                   -> the window
+#   anything else, or run from a terminal                   -> the command-line tool
+HERE="$(dirname "$(readlink -f "$0")")"
+PY="$HERE/usr/python/bin/python3"
+
+# Bundled fallback libraries (libusb, X11 helpers) sit one per folder in
+# usr/lib/fallback/<name>/. Only folders for libraries the host lacks go on the search
+# path, so a bundled copy never shadows the system's own, and nothing is written to disk.
+FALLBACK="$HERE/usr/lib/fallback"
+if [ -d "$FALLBACK" ]; then
+    HAVE=$(/sbin/ldconfig -p 2>/dev/null)
+    for dir in "$FALLBACK"/*/; do
+        name=$(basename "$dir")
+        printf '%s' "$HAVE" | grep -q "[[:space:]]$name " && continue
+        export LD_LIBRARY_PATH="${dir%/}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        [ "$name" = libusb-1.0.so.0 ] && export SHUTTERCOUNT_LIBUSB="${dir}libusb-1.0.so.0"
+    done
+fi
+
+run() { "$PY" -I -m canon_shuttercount "$@"; }
+
+if [ "${1:-}" = "gui" ] || { [ $# -eq 0 ] && ! [ -t 1 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
+    [ "${1:-}" = "gui" ] && shift
+    run gui "$@"
+    rc=$?
+    [ $rc -eq 0 ] && exit 0
+    # The window couldn't start. Show the text version in a terminal instead.
+    if ! [ -t 1 ]; then
+        export SHUTTERCOUNT_IN_TERMINAL=1
+        SELF="${APPIMAGE:-$(readlink -f "$0")}"
+        for t in "${TERMINAL:-}" x-terminal-emulator konsole gnome-terminal kgx ptyxis xfce4-terminal \
+                 mate-terminal lxterminal qterminal tilix terminator alacritty kitty wezterm foot xterm; do
+            [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 || continue
+            case "$t" in
+                gnome-terminal|kgx|ptyxis|tilix) exec "$t" -- "$SELF" camera ;;
+                xfce4-terminal|terminator)       exec "$t" -x "$SELF" camera ;;
+                kitty|foot)                      exec "$t" "$SELF" camera ;;
+                wezterm)                         exec "$t" start -- "$SELF" camera ;;
+                *)                               exec "$t" -e "$SELF" camera ;;
+            esac
+        done
+    fi
+    exit $rc
+fi
+
+if [ -n "${SHUTTERCOUNT_IN_TERMINAL:-}" ]; then
+    unset SHUTTERCOUNT_IN_TERMINAL
+    run "$@"
+    rc=$?
+    printf '\npress enter to close.'
+    read -r _
+    exit $rc
+fi
+
+exec "$PY" -I -m canon_shuttercount "$@"

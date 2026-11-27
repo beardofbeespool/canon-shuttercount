@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=shuttercount
+GenericName=Camera shutter count
+Comment=Read a Canon EOS camera's shutter count over USB. Read-only, nothing leaves this machine.
+Exec=canon-shuttercount gui
+Icon=canon-shuttercount
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=canon;eos;camera;shutter;count;r100;2000d;

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "canon-shuttercount"
+version = "0.1.0"
+description = "Read the shutter count of Canon EOS cameras on Linux, over USB or from their photos (verified: EOS R100, EOS 2000D)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["pyusb>=1.0"]
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Graphics :: Capture :: Digital Camera",
+]
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.5"]
+
+[project.scripts]
+canon-shuttercount = "canon_shuttercount.cli:main"
+
+[project.gui-scripts]
+canon-shuttercount-gui = "canon_shuttercount.gui:main"
+
+[tool.setuptools]
+packages = ["canon_shuttercount"]
+
+[tool.setuptools.package-data]
+canon_shuttercount = ["fonts/*"]
