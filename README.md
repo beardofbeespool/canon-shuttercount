@@ -20,6 +20,10 @@ $ canon-shuttercount
 
 There's also a window (`canon-shuttercount gui`) with the same information. It finds cameras as you plug them in, and it can read photos you drop onto it.
 
+![The shuttercount window in the kvm theme, waiting for a camera](docs/screenshots/main.png)
+
+The look follows a shared house design language; see [docs/DESIGN.md](docs/DESIGN.md).
+
 Many Canon bodies have no menu that shows the count. The R100's isn't decoded by ExifTool either, so until now reading it meant a Mac/iOS app or a Windows tool.
 
 ## Supported cameras
