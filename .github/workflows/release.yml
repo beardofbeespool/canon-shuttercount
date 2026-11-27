@@ -1,20 +1,23 @@
-# Publish a GitHub release when a version tag (v0.1.0, v0.2.0, ...) is pushed.
+# Publish a GitHub release for the version in canon_shuttercount/__init__.py.
 #
 # What it does, in order:
-#   1. checks the tag matches __version__ in canon_shuttercount/__init__.py
+#   1. works out the tag (v + __version__) and checks it matches, and that
+#      docs/releases/<tag>.md (the release notes) exists
 #   2. runs the tests
 #   3. builds the AppImage with packaging/build-appimage.sh
-#   4. creates the release, using the tag's message as the release notes,
-#      and attaches the AppImage plus a SHA256SUMS file
+#   4. creates the release (and the tag, if it doesn't exist yet, on this commit)
+#      with the AppImage plus a SHA256SUMS file
 #
-# To release: bump the version, commit, then
-#   git tag -a v0.2.0 -m "notes for this release"
-#   git push origin v0.2.0
+# To release: bump __version__ (and pyproject.toml), write docs/releases/vX.Y.Z.md,
+# commit and push to main, then either
+#   - GitHub: Actions → release → Run workflow, or
+#   - push a tag yourself: git tag vX.Y.Z && git push origin vX.Y.Z
 name: release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write   # needed to create the release
@@ -32,12 +35,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tag must match the version in the code
+      - name: Work out the tag and check the release notes exist
         run: |
-          tag="${GITHUB_REF_NAME#v}"
           code=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' canon_shuttercount/__init__.py)
-          echo "tag: $tag   code: $code"
-          [ "$tag" = "$code" ] || { echo "::error::tag v$tag does not match __version__ $code"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+            [ "$tag" = "v$code" ] || { echo "::error::tag $tag does not match __version__ $code"; exit 1; }
+          else
+            tag="v$code"
+          fi
+          [ -f "docs/releases/$tag.md" ] || { echo "::error::missing release notes docs/releases/$tag.md"; exit 1; }
+          echo "releasing $tag"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Run the tests
         run: |
@@ -75,8 +84,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # checkout can leave the tag without its message; fetch it properly
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.AppImage dist/SHA256SUMS \
-            --title "canon-shuttercount ${GITHUB_REF_NAME}" --notes-file notes.md
+          # --target only matters when the tag doesn't exist yet: it is created on this commit.
+          gh release create "$TAG" dist/*.AppImage dist/SHA256SUMS --target "$GITHUB_SHA" \
+            --title "canon-shuttercount $TAG" --notes-file "docs/releases/$TAG.md"
